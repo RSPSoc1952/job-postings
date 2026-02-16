@@ -1,0 +1,44 @@
+import requests
+from bs4 import BeautifulSoup
+from datetime import datetime
+import xml.etree.ElementTree as ET
+import os
+
+# Indeed search URL
+url = "https://uk.indeed.com/jobs?q=remote+sensing&l=&from=searchOnHP%2Cwhatautocomplete%2CwhatautocompleteSourceStandard"
+
+# Fetch the HTML
+response = requests.get(url, headers={"User-Agent": "Mozilla/5.0"})
+soup = BeautifulSoup(response.text, "html.parser")
+
+# Create RSS structure
+rss = ET.Element("rss", version="2.0")
+channel = ET.SubElement(rss, "channel")
+
+ET.SubElement(channel, "title").text = "Remote Sensing Jobs from Indeed UK"
+ET.SubElement(channel, "link").text = url
+ET.SubElement(channel, "description").text = "Auto-updated feed of the latest remote sensing jobs from Indeed UK"
+ET.SubElement(channel, "language").text = "en-gb"
+ET.SubElement(channel, "pubDate").text = datetime.utcnow().strftime("%a, %d %b %Y %H:%M:%S GMT")
+
+# Extract job cards (limit to latest 15)
+for job_card in soup.select("a.tapItem")[:15]:
+    title = job_card.select_one("h2 span").text.strip() if job_card.select_one("h2 span") else "Unnamed Job"
+    link = "https://uk.indeed.com" + job_card.get("href")
+    company_elem = job_card.select_one(".companyName")
+    company = company_elem.text.strip() if company_elem else "Unknown Company"
+    location_elem = job_card.select_one(".companyLocation")
+    location = location_elem.text.strip() if location_elem else "Location N/A"
+    description = f"Company: {company} | Location: {location}"
+
+    item = ET.SubElement(channel, "item")
+    ET.SubElement(item, "title").text = title
+    ET.SubElement(item, "link").text = link
+    ET.SubElement(item, "description").text = description
+    ET.SubElement(item, "pubDate").text = datetime.utcnow().strftime("%a, %d %b %Y %H:%M:%S GMT")
+
+# Save RSS file
+feed_path = os.path.join(os.getcwd(), "indeed_remote_sensing_feed.xml")
+tree = ET.ElementTree(rss)
+tree.write(feed_path, encoding="utf-8", xml_declaration=True)
+print(f"RSS feed updated: {feed_path}")
